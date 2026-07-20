@@ -1,0 +1,215 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+# Menu Items & Prices
+MENU = {
+    "Drinks": {
+        "Cocktail": 12.00,
+        "Draft Beer": 6.00,
+        "Wine (Glass)": 9.00,
+        "Soda": 3.00,
+        "Fresh Juice": 4.50,
+    },
+    "Appetizers": {
+        "Garlic Bread": 5.00,
+        "Chicken Wings": 10.50,
+        "Mozzarella Sticks": 8.00,
+        "Nachos": 9.50,
+    },
+    "Mains": {
+        "Grilled Steak": 24.00,
+        "Burger & Fries": 14.00,
+        "Pasta Carbonara": 16.00,
+        "Grilled Salmon": 22.00,
+    },
+    "Desserts": {
+        "Cheesecake": 7.00,
+        "Chocolate Brownie": 6.50,
+        "Ice Cream Scoop": 4.00,
+    },
+}
+
+TAX_RATE = 0.08  # 8% Sales Tax
+
+
+class SweetevaPOS:
+
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Sweeteva Bar and Restaurant - POS")
+        self.root.geometry("900x600")
+
+        self.cart = []
+
+        # Header Title
+        title_frame = tk.Frame(self.root, bg="#2C3E50", py=10)
+        title_frame.pack(fill=tk.X)
+        title_label = tk.Label(
+            title_frame,
+            text="Sweeteva Bar and Restaurant",
+            font=("Helvetica", 20, "bold"),
+            fg="white",
+            bg="#2C3E50",
+        )
+        title_label.pack()
+
+        # Main Layout Frame
+        main_frame = tk.Frame(self.root, bg="#ECF0F1")
+        main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        # Left Side: Menu
+        left_frame = tk.LabelFrame(
+            main_frame, text="Menu", font=("Helvetica", 12, "bold"), bg="#ECF0F1"
+        )
+        left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5, pady=5)
+
+        # Notebook (Tabs for Menu Categories)
+        notebook = ttk.Notebook(left_frame)
+        notebook.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+
+        for category, items in MENU.items():
+            cat_frame = tk.Frame(notebook, bg="#ECF0F1")
+            notebook.add(cat_frame, text=category)
+
+            # Create buttons for items in category
+            for item_name, price in items.items():
+                btn = tk.Button(
+                    cat_frame,
+                    text=f"{item_name}\n${price:.2f}",
+                    font=("Helvetica", 10, "bold"),
+                    bg="#3498DB",
+                    fg="white",
+                    width=15,
+                    height=3,
+                    command=lambda name=item_name, p=price: self.add_to_order(
+                        name, p
+                    ),
+                )
+                btn.pack(side=tk.LEFT, padx=5, pady=5)
+
+        # Right Side: Current Order / Receipt
+        right_frame = tk.LabelFrame(
+            main_frame,
+            text="Current Order",
+            font=("Helvetica", 12, "bold"),
+            bg="#ECF0F1",
+        )
+        right_frame.pack(
+            side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=5, pady=5
+        )
+
+        # Order Treeview (Table)
+        self.order_tree = ttk.Treeview(
+            right_frame,
+            columns=("Item", "Price"),
+            show="headings",
+            height=12,
+        )
+        self.order_tree.heading("Item", text="Item Name")
+        self.order_tree.heading("Price", text="Price ($)")
+        self.order_tree.column("Item", width=180)
+        self.order_tree.column("Price", width=80, anchor="e")
+        self.order_tree.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+
+        # Totals Display Frame
+        totals_frame = tk.Frame(right_frame, bg="#ECF0F1")
+        totals_frame.pack(fill=tk.X, padx=5, pady=5)
+
+        self.subtotal_label = tk.Label(
+            totals_frame,
+            text="Subtotal: $0.00",
+            font=("Helvetica", 10),
+            bg="#ECF0F1",
+            anchor="e",
+        )
+        self.subtotal_label.pack(fill=tk.X)
+
+        self.tax_label = tk.Label(
+            totals_frame,
+            text="Tax (8%): $0.00",
+            font=("Helvetica", 10),
+            bg="#ECF0F1",
+            anchor="e",
+        )
+        self.tax_label.pack(fill=tk.X)
+
+        self.total_label = tk.Label(
+            totals_frame,
+            text="Total: $0.00",
+            font=("Helvetica", 12, "bold"),
+            bg="#ECF0F1",
+            fg="#27AE60",
+            anchor="e",
+        )
+        self.total_label.pack(fill=tk.X)
+
+        # Action Buttons
+        btn_frame = tk.Frame(right_frame, bg="#ECF0F1")
+        btn_frame.pack(fill=tk.X, padx=5, pady=5)
+
+        clear_btn = tk.Button(
+            btn_frame,
+            text="Clear Order",
+            bg="#E74C3C",
+            fg="white",
+            font=("Helvetica", 10, "bold"),
+            command=self.clear_order,
+        )
+        clear_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+
+        checkout_btn = tk.Button(
+            btn_frame,
+            text="Checkout",
+            bg="#2ECC71",
+            fg="white",
+            font=("Helvetica", 10, "bold"),
+            command=self.checkout,
+        )
+        checkout_btn.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=2)
+
+    def add_to_order(self, item_name, price):
+        self.cart.append((item_name, price))
+        self.order_tree.insert("", tk.END, values=(item_name, f"{price:.2f}"))
+        self.update_totals()
+
+    def update_totals(self):
+        subtotal = sum(price for _, price in self.cart)
+        tax = subtotal * TAX_RATE
+        total = subtotal + tax
+
+        self.subtotal_label.config(text=f"Subtotal: ${subtotal:.2f}")
+        self.tax_label.config(text=f"Tax (8%): ${tax:.2f}")
+        self.total_label.config(text=f"Total: ${total:.2f}")
+
+    def clear_order(self):
+        self.cart.clear()
+        for item in self.order_tree.get_children():
+            self.order_tree.delete(item)
+        self.update_totals()
+
+    def checkout(self):
+        if not self.cart:
+            messagebox.showwarning("Empty Order", "Please add items to order.")
+            return
+
+        subtotal = sum(price for _, price in self.cart)
+        tax = subtotal * TAX_RATE
+        total = subtotal + tax
+
+        receipt_text = "--- Sweeteva Bar and Restaurant ---\n\n"
+        for item_name, price in self.cart:
+            receipt_text += f"{item_name:<20} ${price:.2f}\n"
+
+        receipt_text += f"\nSubtotal: ${subtotal:.2f}\n"
+        receipt_text += f"Tax (8%): ${tax:.2f}\n"
+        receipt_text += f"Total: ${total:.2f}\n"
+        receipt_text += "\nThank you for dining with us!"
+
+        messagebox.showinfo("Order Completed", receipt_text)
+        self.clear_order()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = SweetevaPOS(root)
+    root.mainloop()
